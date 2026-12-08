@@ -7,11 +7,10 @@ Two surfaces, one distribution:
   the gateway. Its base error is `CulvaError`.
 * the **gateway** (:class:`CulvaClient`, :class:`ChatSession`) - an
   OpenAI-compatible chat client with transparent session state. Its base error is
-  `CulvaGatewayError` (lower-case "pm").
+  `CulvaGatewayError`.
 
-`CulvaError` and `CulvaGatewayError` are unrelated classes; they are kept under their
-original names so neither surface changes shape, and they are named here so the
-distinction is hard to miss rather than a typo waiting to happen.
+The two error classes are independent. To handle errors from both surfaces,
+catch `(CulvaError, CulvaGatewayError)`.
 
 :mod:`culva_client.evidence` verifies an evidence handle offline, from the
 published public key, with no call back to the server that minted it.
@@ -34,7 +33,7 @@ import httpx
 logger = logging.getLogger(__name__)
 
 
-__version__ = "0.2.1"
+__version__ = "0.4.0"
 __all__ = [
     "CulvaClient",
     "ChatSession",
@@ -175,10 +174,10 @@ def _raise_for_status(resp: httpx.Response) -> None:
 
 
 class CulvaClient:
-    """Low-level HTTP client for the SPM-Polaris Gateway.
+    """Low-level HTTP client for the Culva Polaris Gateway.
 
     Args:
-        api_key: Bearer key issued by the SPM-Polaris console.
+        api_key: Bearer key issued by the Culva Polaris console.
         base_url: Gateway base URL, e.g. ``https://api.example.com``.
         timeout: Per-request timeout in seconds (default 120s for streaming).
     """
