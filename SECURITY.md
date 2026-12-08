@@ -4,10 +4,11 @@
 
 Do not open a public issue for credentials, tenant isolation, authentication,
 provider-key handling, evidence verification, or other security-sensitive
-problems. Report privately to [security@culva.dev](mailto:security@culva.dev)
-with a description, affected version/commit, reproduction steps, and the
-minimum evidence needed to reproduce the issue. Redact API keys and customer
-content.
+problems. Report privately to [security@culva.dev](mailto:security@culva.dev) —
+mail is still being provisioned on that domain, so copy
+[security@spmos.ai](mailto:security@spmos.ai), which receives today — with a
+description, affected version/commit, reproduction steps, and the minimum
+evidence needed to reproduce the issue. Redact API keys and customer content.
 
 We will acknowledge a report as soon as practical, investigate the affected
 release boundary, and coordinate disclosure and a fix with the reporter.
