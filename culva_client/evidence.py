@@ -1,4 +1,4 @@
-"""Offline verification of an Culva evidence handle.
+"""Offline verification of a Culva evidence handle.
 
 A recall answer carries evidence_refs, each with a read_token. That token is a
 signed envelope: the payload says which source, which span, which decision, and
