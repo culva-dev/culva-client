@@ -1,6 +1,6 @@
-# spm-client
+# culva-client
 
-Python client for SPM: the hosted memory plane, the OpenAI-compatible gateway,
+Python client for Culva: the hosted memory plane, the OpenAI-compatible gateway,
 and offline verification of the evidence handles a recall returns.
 
 **Status**: pre-release. PyPI publishing waits on legal sign-off; install from a
@@ -15,27 +15,27 @@ pip install ".[evidence]"             # + Ed25519 evidence verification (cryptog
 pip install -e .                       # editable, for development
 ```
 
-The only base runtime dependency is `httpx`. Install `spm-client[integrations]`
+The only base runtime dependency is `httpx`. Install `culva-client[integrations]`
 when using the official OpenAI or Anthropic drop-in helpers; those SDKs are
 optional. `cryptography` is optional and needed only to verify an EdDSA handle.
 
 ## Memory plane
 
 ```python
-from spm_client import SPMMemoryClient, SPMConfig
+from culva_client import CulvaMemoryClient, CulvaConfig
 
-with SPMMemoryClient(SPMConfig(api_key="spm_live_...")) as spm:
-    spm.remember(text="Ryan switched to lattes on 2026-09-15.",
+with CulvaMemoryClient(CulvaConfig(api_key="culva_live_...")) as culva:
+    culva.remember(text="Ryan switched to lattes on 2026-09-15.",
                  idempotency_key="note-2026-09-20-a")
-    result = spm.recall("what does Ryan drink?")
+    result = culva.recall("what does Ryan drink?")
     print(result.answer, result.status)
     if result.supported:
-        for span in spm.read([ref.read_token for ref in result.evidence]):
+        for span in culva.read([ref.read_token for ref in result.evidence]):
             print(span)
 ```
 
-`AsyncSPMMemoryClient` is the same surface with `await`. Both are context
-managers. Failures raise `SPMError` with a stable `category`; retryable ones
+`AsyncCulvaMemoryClient` is the same surface with `await`. Both are context
+managers. Failures raise `CulvaError` with a stable `category`; retryable ones
 carry `retry_after`.
 
 Edge windows apply before authentication: 120 requests a minute per client IP
@@ -53,12 +53,12 @@ and OAuth tokens obtained from it die with it.
 The same client also reaches the surfaces added in 2026-12:
 
 ```python
-spm.lesson_propose(text="Confirm delivery dates before quoting.", applies_to="deals")
-spm.lesson_review(source_id="lesson_...", action="promote", note="checked")
-spm.session_commit(session_id="s-1", summary="Quote review.", turns=[{"role": "user", "text": "..."}])
-spm.session_distill(summary_source_id="sess_...", max_lessons=3)
-spm.skill_apply(source_id="skill_...", inputs={"owner": "Wang"})
-spm.delegate_key(scopes=["recall", "memory:partition"], team_id="team_...", ttl_seconds=600)
+culva.lesson_propose(text="Confirm delivery dates before quoting.", applies_to="deals")
+culva.lesson_review(source_id="lesson_...", action="promote", note="checked")
+culva.session_commit(session_id="s-1", summary="Quote review.", turns=[{"role": "user", "text": "..."}])
+culva.session_distill(summary_source_id="sess_...", max_lessons=3)
+culva.skill_apply(source_id="skill_...", inputs={"owner": "Wang"})
+culva.delegate_key(scopes=["recall", "memory:partition"], team_id="team_...", ttl_seconds=600)
 ```
 
 Also available: `lesson_list`, `skill_list`, `skill_create`, `skill_publish`,
@@ -69,13 +69,13 @@ They need the matching key scopes (read, write, audit or usage).
 The REST data plane has helpers for the endpoints the MCP tools do not cover:
 
 ```python
-spm.list_sources(state="active")            # lifecycle state and capture origin
-spm.edit_source("src-1", text="corrected")  # previous body stays a version
-spm.feedback("src-1", useful=True)
-spm.export_partition("deals")
-spm.import_bundle(bundle)
-spm.wipe_partition("deals")
-spm.subscribe_events("https://hooks.example/spm", ["recall"])
+culva.list_sources(state="active")            # lifecycle state and capture origin
+culva.edit_source("src-1", text="corrected")  # previous body stays a version
+culva.feedback("src-1", useful=True)
+culva.export_partition("deals")
+culva.import_bundle(bundle)
+culva.wipe_partition("deals")
+culva.subscribe_events("https://hooks.example/culva", ["recall"])
 ```
 
 `GET /v2/sources` reports `origin` (`proxy`, `ingest`, `mcp`). An existing but
@@ -85,9 +85,9 @@ extraction is unfinished.
 ## Gateway (chat)
 
 ```python
-from spm_client import SpmClient
+from culva_client import CulvaClient
 
-with SpmClient("your-api-key", base_url="https://api.spmos.ai") as client:
+with CulvaClient("your-api-key", base_url="https://api.culva.dev") as client:
     session = client.session()
     print(session.send("Hello, remember my name is Alice."))
     print(session.send("What's my name?"))   # session history is automatic
@@ -95,7 +95,7 @@ with SpmClient("your-api-key", base_url="https://api.spmos.ai") as client:
 
 Streaming, receipts (`client.list_receipts()`, `client.get_receipt(id)`) and the
 typed error hierarchy (`AuthError`, `QuotaError`, `NotFoundError`,
-`ServerError`, base `SpmError`) are covered in `examples/`.
+`ServerError`, base `CulvaGatewayError`) are covered in `examples/`.
 
 ## Drop-in OpenAI / Anthropic clients
 
@@ -109,12 +109,12 @@ OpenAI:
 
 ```python
 from openai import OpenAI
-from spm_client import patch_openai
+from culva_client import patch_openai
 
 client = patch_openai(
     OpenAI(api_key="sk-upstream"),
-    api_key="spm_live_...",
-    base_url="https://api.spmos.ai",
+    api_key="culva_live_...",
+    base_url="https://api.culva.dev",
 )
 reply = client.chat.completions.create(
     model="your-configured-model",
@@ -126,12 +126,12 @@ Anthropic:
 
 ```python
 from anthropic import Anthropic
-from spm_client import patch_anthropic
+from culva_client import patch_anthropic
 
 client = patch_anthropic(
     Anthropic(api_key="sk-ant-upstream"),
-    api_key="spm_live_...",
-    base_url="https://api.spmos.ai",
+    api_key="culva_live_...",
+    base_url="https://api.culva.dev",
 )
 reply = client.messages.create(
     model="your-configured-model",
@@ -141,30 +141,30 @@ reply = client.messages.create(
 ```
 
 The helpers update the official SDK's actual HTTP transport, not only public
-attributes: requests go to SPM's `/v1/chat/completions` or `/v1/messages` and
-use the SPM key. The upstream provider key is replaced for that client object;
+attributes: requests go to Culva's `/v1/chat/completions` or `/v1/messages` and
+use the Culva key. The upstream provider key is replaced for that client object;
 keep it only when you need to construct the client before patching, and never
 commit either credential.
 
-An explicit SPM key is required whenever a helper changes `base_url`; the
-helper will not silently forward an upstream credential to SPM. OpenAI URLs
-are normalized idempotently, so both `https://api.spmos.ai` and
-`https://api.spmos.ai/v1` are accepted.
+An explicit Culva key is required whenever a helper changes `base_url`; the
+helper will not silently forward an upstream credential to Culva. OpenAI URLs
+are normalized idempotently, so both `https://api.culva.dev` and
+`https://api.culva.dev/v1` are accepted.
 
-For a one-line OpenAI client, set `SPM_API_KEY` and `SPM_GATEWAY_URL`, then call
-`spm_client.auto()`. The helper validates environment variables before importing
+For a one-line OpenAI client, set `CULVA_API_KEY` and `CULVA_GATEWAY_URL`, then call
+`culva_client.auto()`. The helper validates environment variables before importing
 the optional OpenAI dependency and gives an actionable install error.
 
 ## Verify an evidence handle offline
 
 ```python
 import requests
-from spm_client import verify_evidence_token
+from culva_client import verify_evidence_token
 
 keys = {
     key["kid"]: key["x"]
     for key in requests.get(
-        "https://api.spmos.ai/.well-known/spm-evidence-keys.json", timeout=10
+        "https://api.culva.dev/.well-known/spm-evidence-keys.json", timeout=10
     ).json()["keys"]
 }
 verified = verify_evidence_token(ref.read_token, public_keys=keys)
@@ -172,12 +172,12 @@ assert verified.source_id == ref.source_id
 ```
 
 Verification needs no credential and no call back to the server that minted the
-handle. See [Evidence verification](https://docs.spmos.ai/python-sdk#verification)
+handle. See [Evidence verification](https://docs.culva.dev/python-sdk#verification)
 for what it does and does not prove.
 
 ## Two error bases
 
-`SPMError` (memory plane) and `SpmError` (gateway client) are unrelated
+`CulvaError` (memory plane) and `CulvaGatewayError` (gateway client) are unrelated
 classes; import the one you mean.
 
 ## Tests

@@ -1,25 +1,25 @@
-"""hello_world.py — Minimal SPM-Maverick Python SDK example.
+"""hello_world.py — Minimal Culva-Maverick Python SDK example.
 
 Run:
     pip install httpx
     pip install -e sdk/python          # local dev install
-    SPM_API_KEY=<your-key> python sdk/python/examples/hello_world.py
+    CULVA_API_KEY=<your-key> python sdk/python/examples/hello_world.py
 """
 from __future__ import annotations
 
 import os
 import sys
 
-from spm_client import SpmClient, AuthError, SpmError
+from culva_client import CulvaClient, AuthError, CulvaGatewayError
 
-API_KEY = os.environ.get("SPM_API_KEY", "")
-GATEWAY_URL = os.environ.get("SPM_GATEWAY_URL", "http://localhost:18081")
+API_KEY = os.environ.get("CULVA_API_KEY", "")
+GATEWAY_URL = os.environ.get("CULVA_GATEWAY_URL", "http://localhost:18081")
 
 if not API_KEY:
-    print("Set SPM_API_KEY before running this example.", file=sys.stderr)
+    print("Set CULVA_API_KEY before running this example.", file=sys.stderr)
     sys.exit(1)
 
-with SpmClient(API_KEY, base_url=GATEWAY_URL) as client:
+with CulvaClient(API_KEY, base_url=GATEWAY_URL) as client:
     print("Health:", client.health())
 
     session = client.session()

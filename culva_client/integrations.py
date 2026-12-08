@@ -1,14 +1,14 @@
 """Drop-in integration wrappers (bd SPM-Polaris-814s).
 
-``patch_openai`` / ``patch_anthropic`` point an official SDK client at the SPM
+``patch_openai`` / ``patch_anthropic`` point an official SDK client at the Culva
 gateway so the client gains ambient capture + recall injection with zero config
 -- the same seamless drop-in pattern Mem0's ``mem0.proxy`` proved in the
 market. The gateway is multi-protocol (``/v1/chat/completions``,
 ``/v1/responses``, ``/v1/messages``), so both OpenAI and Anthropic clients stay
 shape-compatible with a base_url swap; the gateway handles memory on its own.
 
-``auto()`` reads ``SPM_API_KEY`` / ``SPM_GATEWAY_URL`` and returns a new
-``openai.OpenAI`` client already pointed at SPM (one line to start).
+``auto()`` reads ``CULVA_API_KEY`` / ``CULVA_GATEWAY_URL`` and returns a new
+``openai.OpenAI`` client already pointed at Culva (one line to start).
 """
 from __future__ import annotations
 
@@ -43,14 +43,14 @@ def _openai_base_url(base_url: str) -> str:
 
 
 def patch_openai(client: Any, *, api_key: str = "", base_url: str = "") -> Any:
-    """Point an ``openai.OpenAI`` client at the SPM gateway (drop-in).
+    """Point an ``openai.OpenAI`` client at the Culva gateway (drop-in).
 
     OpenAI SDK posts to ``{base_url}/chat/completions``, so the gateway URL is
     ``.../v1``. Memory (ambient capture + recall injection) is handled by the
     gateway; the caller keeps the exact same request shape.
     """
     if base_url and not api_key:
-        raise ValueError("api_key is required when patching an OpenAI client to SPM")
+        raise ValueError("api_key is required when patching an OpenAI client to Culva")
     if api_key:
         client.api_key = api_key
     if base_url:
@@ -63,14 +63,14 @@ def patch_openai(client: Any, *, api_key: str = "", base_url: str = "") -> Any:
 
 
 def patch_anthropic(client: Any, *, api_key: str = "", base_url: str = "") -> Any:
-    """Point an ``anthropic.Anthropic`` client at the SPM gateway (drop-in).
+    """Point an ``anthropic.Anthropic`` client at the Culva gateway (drop-in).
 
     Anthropic SDK posts to ``{base_url}/v1/messages``, so the gateway URL is
     the host root. The client stays shape-compatible; the gateway serves the
     messages protocol and handles memory.
     """
     if base_url and not api_key:
-        raise ValueError("api_key is required when patching an Anthropic client to SPM")
+        raise ValueError("api_key is required when patching an Anthropic client to Culva")
     if api_key:
         client.api_key = api_key
     if base_url:
@@ -83,14 +83,14 @@ def patch_anthropic(client: Any, *, api_key: str = "", base_url: str = "") -> An
 
 
 def auto(*, api_key: str = "", base_url: str = "") -> Any:
-    """One-line drop-in: return an ``openai.OpenAI`` client on the SPM gateway.
+    """One-line drop-in: return an ``openai.OpenAI`` client on the Culva gateway.
 
-    Falls back to ``SPM_API_KEY`` / ``SPM_GATEWAY_URL`` env vars.
+    Falls back to ``CULVA_API_KEY`` / ``CULVA_GATEWAY_URL`` env vars.
     """
-    key = api_key or os.environ.get("SPM_API_KEY", "").strip()
-    url = base_url or os.environ.get("SPM_GATEWAY_URL", "").strip()
+    key = api_key or os.environ.get("CULVA_API_KEY", "").strip()
+    url = base_url or os.environ.get("CULVA_GATEWAY_URL", "").strip()
     if not key or not url:
-        raise ValueError("SPM_API_KEY and SPM_GATEWAY_URL are required (or pass api_key/base_url)")
+        raise ValueError("CULVA_API_KEY and CULVA_GATEWAY_URL are required (or pass api_key/base_url)")
     try:
         import openai
     except ImportError as exc:

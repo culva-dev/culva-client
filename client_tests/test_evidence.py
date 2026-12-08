@@ -14,7 +14,7 @@ import json
 
 import pytest
 
-from spm_client import evidence
+from culva_client import evidence
 
 
 CORPUS = [

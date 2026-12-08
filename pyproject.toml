@@ -3,9 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "spm-client"
-version = "0.3.3"
-description = "SPM client: hosted memory plane (remember/recall/read/delete/status), request receipts, the OpenAI-compatible gateway, and offline verification of signed evidence."
+name = "culva-client"
+version = "0.4.0"
+description = "Culva client: hosted memory plane (remember/recall/read/delete/status), request receipts, the OpenAI-compatible gateway, and offline verification of signed evidence."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "LicenseRef-Proprietary"
@@ -27,4 +27,4 @@ dev = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2", "respx>=0.21,<1", "cryptograp
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["spm_client*"]
+include = ["culva_client*"]

@@ -1,9 +1,9 @@
-"""Client for the hosted SPM memory plane (MCP tools over Streamable HTTP).
+"""Client for the hosted Culva memory plane (MCP tools over Streamable HTTP).
 
 The gateway path needs no client: point an OpenAI- or Anthropic-compatible SDK at
 /v1 and chat works. What it does not give you is the memory tools themselves, and
 that is what this covers - remember / recall / read / delete / status against
-https://api.spmos.ai/mcp, with the evidence handles returned by recall resolvable
+https://api.culva.dev/mcp, with the evidence handles returned by recall resolvable
 through read.
 
 The transport shape follows the adapter that already talks to this server
@@ -14,7 +14,7 @@ of imported because the adapter is coupled to evaluation configuration and lives
 in a frozen submission lineage.
 
 Failure policy: nothing is swallowed. Every transport, HTTP or tool failure
-raises SPMError with a stable category, and retryable ones carry retry_after.
+raises CulvaError with a stable category, and retryable ones carry retry_after.
 Retries are bounded and only apply to backpressure and transport faults; an auth
 rejection is never retried.
 """
@@ -29,12 +29,12 @@ from typing import Any, Mapping, Sequence
 
 import httpx
 
-DEFAULT_MCP_URL = "https://api.spmos.ai/mcp"
-DEFAULT_GATEWAY_URL = "https://api.spmos.ai"
+DEFAULT_MCP_URL = "https://api.culva.dev/mcp"
+DEFAULT_GATEWAY_URL = "https://api.culva.dev"
 RETRYABLE_CATEGORIES = frozenset({"backpressure", "unavailable", "timeout"})
 
 
-class SPMError(RuntimeError):
+class CulvaError(RuntimeError):
     """One client-visible failure, with a category a caller can branch on.
 
     Categories: auth, backpressure, unavailable, timeout, invalid_input,
@@ -57,12 +57,12 @@ class SPMError(RuntimeError):
 
 
 @dataclass(frozen=True)
-class SPMConfig:
+class CulvaConfig:
     api_key: str
     mcp_url: str = DEFAULT_MCP_URL
     gateway_url: str = DEFAULT_GATEWAY_URL
     timeout_seconds: float = 150.0
-    user_agent: str = "SPM-Python-SDK/0.1"
+    user_agent: str = "Culva-Python-SDK/0.1"
     max_attempts: int = 3
     backoff_seconds: float = 0.5
     backoff_cap_seconds: float = 8.0
@@ -70,13 +70,13 @@ class SPMConfig:
 
     def __post_init__(self) -> None:
         if not self.api_key:
-            raise ValueError("SPMConfig.api_key is required")
+            raise ValueError("CulvaConfig.api_key is required")
         if not self.mcp_url.startswith(("http://", "https://")):
-            raise ValueError("SPMConfig.mcp_url must be an http(s) URL")
+            raise ValueError("CulvaConfig.mcp_url must be an http(s) URL")
         if not self.gateway_url.startswith(("http://", "https://")):
-            raise ValueError("SPMConfig.gateway_url must be an http(s) URL")
+            raise ValueError("CulvaConfig.gateway_url must be an http(s) URL")
         if self.max_attempts < 1:
-            raise ValueError("SPMConfig.max_attempts must be at least 1")
+            raise ValueError("CulvaConfig.max_attempts must be at least 1")
 
 
 @dataclass(frozen=True)
@@ -184,32 +184,32 @@ def _tool_error_category(text: str) -> str:
 
 
 def decode_response(response: Any, tool: str) -> dict[str, Any]:
-    """Turn one HTTP response into a tool payload, or raise a categorised SPMError.
+    """Turn one HTTP response into a tool payload, or raise a categorised CulvaError.
 
     Shared by both clients so the error taxonomy exists in exactly one place.
     """
     status = response.status_code
     if status == 429:
-        raise SPMError(
+        raise CulvaError(
             "backpressure",
             f"{tool}: rate limited",
             retry_after=_parse_retry_after(response.headers.get("Retry-After")),
             status_code=status,
         )
     if status == 404:
-        raise SPMError("not_found", f"{tool}: not found", status_code=status)
+        raise CulvaError("not_found", f"{tool}: not found", status_code=status)
     if status in (401, 403):
-        raise SPMError("auth", f"{tool}: credential rejected (HTTP {status})", status_code=status)
+        raise CulvaError("auth", f"{tool}: credential rejected (HTTP {status})", status_code=status)
     if status >= 500:
-        raise SPMError("unavailable", f"{tool}: upstream HTTP {status}", status_code=status)
+        raise CulvaError("unavailable", f"{tool}: upstream HTTP {status}", status_code=status)
     if status != 200:
-        raise SPMError("failed", f"{tool}: unexpected HTTP {status}", status_code=status)
+        raise CulvaError("failed", f"{tool}: unexpected HTTP {status}", status_code=status)
 
     try:
         envelope = response.json()
         result = envelope["result"]
     except (ValueError, KeyError, TypeError) as exc:
-        raise SPMError("failed", f"{tool}: malformed JSON-RPC envelope") from exc
+        raise CulvaError("failed", f"{tool}: malformed JSON-RPC envelope") from exc
 
     text_payload = ""
     if isinstance(result, dict):
@@ -218,7 +218,7 @@ def decode_response(response: Any, tool: str) -> dict[str, Any]:
                 text_payload = str(item.get("text", ""))
                 break
         if result.get("isError"):
-            raise SPMError(_tool_error_category(text_payload), f"{tool}: {text_payload[:200]}")
+            raise CulvaError(_tool_error_category(text_payload), f"{tool}: {text_payload[:200]}")
         structured = result.get("structuredContent")
         if isinstance(structured, dict) and structured:
             return dict(structured)
@@ -226,7 +226,7 @@ def decode_response(response: Any, tool: str) -> dict[str, Any]:
         try:
             parsed = json.loads(text_payload)
         except ValueError as exc:
-            raise SPMError("failed", f"{tool}: non-JSON tool payload") from exc
+            raise CulvaError("failed", f"{tool}: non-JSON tool payload") from exc
         if isinstance(parsed, dict):
             return parsed
     return {}
@@ -263,30 +263,30 @@ def decode_json_response(response: Any, what: str) -> dict[str, Any]:
     """
     status = response.status_code
     if status == 429:
-        raise SPMError(
+        raise CulvaError(
             "backpressure",
             f"{what}: rate limited",
             retry_after=_parse_retry_after(response.headers.get("Retry-After")),
             status_code=status,
         )
     if status == 404:
-        raise SPMError("not_found", f"{what}: not found", status_code=status)
+        raise CulvaError("not_found", f"{what}: not found", status_code=status)
     if status in (401, 403):
-        raise SPMError("auth", f"{what}: credential rejected (HTTP {status})", status_code=status)
+        raise CulvaError("auth", f"{what}: credential rejected (HTTP {status})", status_code=status)
     if status >= 500:
-        raise SPMError("unavailable", f"{what}: upstream HTTP {status}", status_code=status)
+        raise CulvaError("unavailable", f"{what}: upstream HTTP {status}", status_code=status)
     if status != 200:
-        raise SPMError("failed", f"{what}: unexpected HTTP {status}", status_code=status)
+        raise CulvaError("failed", f"{what}: unexpected HTTP {status}", status_code=status)
     try:
         payload = response.json()
     except ValueError as exc:
-        raise SPMError("failed", f"{what}: non-JSON response body") from exc
+        raise CulvaError("failed", f"{what}: non-JSON response body") from exc
     if not isinstance(payload, dict):
-        raise SPMError("failed", f"{what}: unexpected response shape")
+        raise CulvaError("failed", f"{what}: unexpected response shape")
     return payload
 
 
-def _delay_for(attempt: int, config: SPMConfig, retry_after: float | None) -> float:
+def _delay_for(attempt: int, config: CulvaConfig, retry_after: float | None) -> float:
     if retry_after is not None:
         delay = min(retry_after, config.backoff_cap_seconds)
     else:
@@ -294,20 +294,20 @@ def _delay_for(attempt: int, config: SPMConfig, retry_after: float | None) -> fl
     return delay * (0.5 + random.random() / 2)
 
 
-def _sleep_for(attempt: int, config: SPMConfig, retry_after: float | None) -> None:
+def _sleep_for(attempt: int, config: CulvaConfig, retry_after: float | None) -> None:
     time.sleep(_delay_for(attempt, config, retry_after))
 
 
-async def _async_sleep_for(attempt: int, config: SPMConfig, retry_after: float | None) -> None:
+async def _async_sleep_for(attempt: int, config: CulvaConfig, retry_after: float | None) -> None:
     await asyncio.sleep(_delay_for(attempt, config, retry_after))
 
 
-class AsyncSPMMemoryClient:
+class AsyncCulvaMemoryClient:
     """Async client. Use as a context manager so the connection pool is closed."""
 
     def __init__(
         self,
-        config: SPMConfig,
+        config: CulvaConfig,
         *,
         transport: httpx.AsyncBaseTransport | None = None,
         sleep: Any = None,
@@ -328,14 +328,14 @@ class AsyncSPMMemoryClient:
     async def aclose(self) -> None:
         await self._client.aclose()
 
-    async def __aenter__(self) -> "AsyncSPMMemoryClient":
+    async def __aenter__(self) -> "AsyncCulvaMemoryClient":
         return self
 
     async def __aexit__(self, *_exc: object) -> None:
         await self.aclose()
 
     async def call(self, tool: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
-        last: SPMError | None = None
+        last: CulvaError | None = None
         for attempt in range(self._config.max_attempts):
             self._counter += 1
             try:
@@ -349,15 +349,15 @@ class AsyncSPMMemoryClient:
                     },
                 )
             except httpx.TimeoutException as exc:
-                last = SPMError("timeout", f"{tool}: request timed out")
+                last = CulvaError("timeout", f"{tool}: request timed out")
                 last.__cause__ = exc
             except httpx.HTTPError as exc:
-                last = SPMError("unavailable", f"{tool}: transport failure {type(exc).__name__}")
+                last = CulvaError("unavailable", f"{tool}: transport failure {type(exc).__name__}")
                 last.__cause__ = exc
             else:
                 try:
                     return decode_response(response, tool)
-                except SPMError as error:
+                except CulvaError as error:
                     if error.category not in RETRYABLE_CATEGORIES:
                         raise
                     last = error
@@ -438,22 +438,22 @@ class AsyncSPMMemoryClient:
     async def _data_plane(
         self, method: str, path: str, what: str, body: dict[str, Any] | None = None
     ) -> dict[str, Any]:
-        last: SPMError | None = None
+        last: CulvaError | None = None
         for attempt in range(self._config.max_attempts):
             try:
                 response = await self._client.request(
                     method, f"{self._config.gateway_url.rstrip('/')}{path}", json=body
                 )
             except httpx.TimeoutException as exc:
-                last = SPMError("timeout", f"{what}: request timed out")
+                last = CulvaError("timeout", f"{what}: request timed out")
                 last.__cause__ = exc
             except httpx.HTTPError as exc:
-                last = SPMError("unavailable", f"{what}: transport failure {type(exc).__name__}")
+                last = CulvaError("unavailable", f"{what}: transport failure {type(exc).__name__}")
                 last.__cause__ = exc
             else:
                 try:
                     return decode_json_response(response, what)
-                except SPMError as error:
+                except CulvaError as error:
                     if error.category not in RETRYABLE_CATEGORIES:
                         raise
                     last = error
@@ -463,20 +463,20 @@ class AsyncSPMMemoryClient:
         raise last
 
     async def _gateway_get(self, path: str, what: str) -> dict[str, Any]:
-        last: SPMError | None = None
+        last: CulvaError | None = None
         for attempt in range(self._config.max_attempts):
             try:
                 response = await self._client.get(f"{self._config.gateway_url.rstrip('/')}{path}")
             except httpx.TimeoutException as exc:
-                last = SPMError("timeout", f"{what}: request timed out")
+                last = CulvaError("timeout", f"{what}: request timed out")
                 last.__cause__ = exc
             except httpx.HTTPError as exc:
-                last = SPMError("unavailable", f"{what}: transport failure {type(exc).__name__}")
+                last = CulvaError("unavailable", f"{what}: transport failure {type(exc).__name__}")
                 last.__cause__ = exc
             else:
                 try:
                     return decode_json_response(response, what)
-                except SPMError as error:
+                except CulvaError as error:
                     if error.category not in RETRYABLE_CATEGORIES:
                         raise
                     last = error
@@ -650,12 +650,12 @@ class AsyncSPMMemoryClient:
         return self._config.user_partition if override is None else override
 
 
-class SPMMemoryClient:
+class CulvaMemoryClient:
     """Blocking client with the same surface and the same error taxonomy."""
 
     def __init__(
         self,
-        config: SPMConfig,
+        config: CulvaConfig,
         *,
         transport: httpx.BaseTransport | None = None,
         sleep: Any = None,
@@ -676,14 +676,14 @@ class SPMMemoryClient:
     def close(self) -> None:
         self._client.close()
 
-    def __enter__(self) -> "SPMMemoryClient":
+    def __enter__(self) -> "CulvaMemoryClient":
         return self
 
     def __exit__(self, *_exc: object) -> None:
         self.close()
 
     def call(self, tool: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
-        last: SPMError | None = None
+        last: CulvaError | None = None
         for attempt in range(self._config.max_attempts):
             self._counter += 1
             try:
@@ -697,15 +697,15 @@ class SPMMemoryClient:
                     },
                 )
             except httpx.TimeoutException as exc:
-                last = SPMError("timeout", f"{tool}: request timed out")
+                last = CulvaError("timeout", f"{tool}: request timed out")
                 last.__cause__ = exc
             except httpx.HTTPError as exc:
-                last = SPMError("unavailable", f"{tool}: transport failure {type(exc).__name__}")
+                last = CulvaError("unavailable", f"{tool}: transport failure {type(exc).__name__}")
                 last.__cause__ = exc
             else:
                 try:
                     return decode_response(response, tool)
-                except SPMError as error:
+                except CulvaError as error:
                     if error.category not in RETRYABLE_CATEGORIES:
                         raise
                     last = error
@@ -789,22 +789,22 @@ class SPMMemoryClient:
         the ones with no MCP counterpart (source edits, feedback, partition
         export/wipe, event subscriptions).
         """
-        last: SPMError | None = None
+        last: CulvaError | None = None
         for attempt in range(self._config.max_attempts):
             try:
                 response = self._client.request(
                     method, f"{self._config.gateway_url.rstrip('/')}{path}", json=body
                 )
             except httpx.TimeoutException as exc:
-                last = SPMError("timeout", f"{what}: request timed out")
+                last = CulvaError("timeout", f"{what}: request timed out")
                 last.__cause__ = exc
             except httpx.HTTPError as exc:
-                last = SPMError("unavailable", f"{what}: transport failure {type(exc).__name__}")
+                last = CulvaError("unavailable", f"{what}: transport failure {type(exc).__name__}")
                 last.__cause__ = exc
             else:
                 try:
                     return decode_json_response(response, what)
-                except SPMError as error:
+                except CulvaError as error:
                     if error.category not in RETRYABLE_CATEGORIES:
                         raise
                     last = error
@@ -892,20 +892,20 @@ class SPMMemoryClient:
         return self._data_plane("DELETE", f"/v2/events/subscriptions/{identifier}", "unsubscribe")
 
     def _gateway_get(self, path: str, what: str) -> dict[str, Any]:
-        last: SPMError | None = None
+        last: CulvaError | None = None
         for attempt in range(self._config.max_attempts):
             try:
                 response = self._client.get(f"{self._config.gateway_url.rstrip('/')}{path}")
             except httpx.TimeoutException as exc:
-                last = SPMError("timeout", f"{what}: request timed out")
+                last = CulvaError("timeout", f"{what}: request timed out")
                 last.__cause__ = exc
             except httpx.HTTPError as exc:
-                last = SPMError("unavailable", f"{what}: transport failure {type(exc).__name__}")
+                last = CulvaError("unavailable", f"{what}: transport failure {type(exc).__name__}")
                 last.__cause__ = exc
             else:
                 try:
                     return decode_json_response(response, what)
-                except SPMError as error:
+                except CulvaError as error:
                     if error.category not in RETRYABLE_CATEGORIES:
                         raise
                     last = error

@@ -1,4 +1,4 @@
-from spm_client.memory import _to_recall
+from culva_client.memory import _to_recall
 
 
 def test_empty_recall_keeps_the_plane_state():
@@ -33,9 +33,9 @@ def test_recalled_result_carries_its_refs():
 
 def test_console_url_travels_with_the_ref():
     result = _to_recall(
-        {"evidence_refs": [{"source_id": "s", "read_token": "t", "console_url": "https://app.spmos.ai/sources?q=s"}]}
+        {"evidence_refs": [{"source_id": "s", "read_token": "t", "console_url": "https://app.culva.dev/sources?q=s"}]}
     )
-    assert result.evidence[0].console_url == "https://app.spmos.ai/sources?q=s"
+    assert result.evidence[0].console_url == "https://app.culva.dev/sources?q=s"
 
 
 def test_missing_state_is_empty_not_unknown_keyword():

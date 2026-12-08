@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 — rename to Culva
+
+- Renamed the client package, public symbols, environment variables, domains, and repository-facing branding from SPM to Culva.
+
 ## 0.3.3 — 2026-12-05
 
 - `team_delete` (sync and async), mirroring the new MCP tool. Memory

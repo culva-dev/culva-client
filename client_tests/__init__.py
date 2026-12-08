@@ -1,1 +1,1 @@
-# Test suite for spm-client SDK
+# Test suite for culva-client SDK

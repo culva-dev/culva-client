@@ -1,19 +1,19 @@
-"""SPM client: the hosted memory plane, the gateway, and offline verification.
+"""Culva client: the hosted memory plane, the gateway, and offline verification.
 
 Two surfaces, one distribution:
 
-* the **memory plane** (:mod:`spm_client.memory`) - remember / recall / read /
-  delete / status against `https://api.spmos.ai/mcp`, plus request receipts from
-  the gateway. Its base error is `SPMError`.
-* the **gateway** (:class:`SpmClient`, :class:`ChatSession`) - an
+* the **memory plane** (:mod:`culva_client.memory`) - remember / recall / read /
+  delete / status against `https://api.culva.dev/mcp`, plus request receipts from
+  the gateway. Its base error is `CulvaError`.
+* the **gateway** (:class:`CulvaClient`, :class:`ChatSession`) - an
   OpenAI-compatible chat client with transparent session state. Its base error is
-  `SpmError` (lower-case "pm").
+  `CulvaGatewayError` (lower-case "pm").
 
-`SPMError` and `SpmError` are unrelated classes; they are kept under their
+`CulvaError` and `CulvaGatewayError` are unrelated classes; they are kept under their
 original names so neither surface changes shape, and they are named here so the
 distinction is hard to miss rather than a typo waiting to happen.
 
-:mod:`spm_client.evidence` verifies an evidence handle offline, from the
+:mod:`culva_client.evidence` verifies an evidence handle offline, from the
 published public key, with no call back to the server that minted it.
 
 Install (local dev):
@@ -36,9 +36,9 @@ logger = logging.getLogger(__name__)
 
 __version__ = "0.2.1"
 __all__ = [
-    "SpmClient",
+    "CulvaClient",
     "ChatSession",
-    "SpmError",
+    "CulvaGatewayError",
     "AuthError",
     "QuotaError",
     "NotFoundError",
@@ -46,13 +46,13 @@ __all__ = [
     # memory plane
     "DEFAULT_GATEWAY_URL",
     "DEFAULT_MCP_URL",
-    "AsyncSPMMemoryClient",
+    "AsyncCulvaMemoryClient",
     "EvidenceRef",
     "RecallResult",
     "RequestReceipt",
-    "SPMConfig",
-    "SPMError",
-    "SPMMemoryClient",
+    "CulvaConfig",
+    "CulvaError",
+    "CulvaMemoryClient",
     # offline evidence verification
     "EvidenceVerificationError",
     "VerifiedEvidence",
@@ -75,13 +75,13 @@ from .evidence import (
 from .memory import (
     DEFAULT_GATEWAY_URL,
     DEFAULT_MCP_URL,
-    AsyncSPMMemoryClient,
+    AsyncCulvaMemoryClient,
     EvidenceRef,
     RecallResult,
     RequestReceipt,
-    SPMConfig,
-    SPMError,
-    SPMMemoryClient,
+    CulvaConfig,
+    CulvaError,
+    CulvaMemoryClient,
 )
 
 
@@ -90,8 +90,8 @@ from .memory import (
 # ---------------------------------------------------------------------------
 
 
-class SpmError(Exception):
-    """Base exception for all SPM client errors."""
+class CulvaGatewayError(Exception):
+    """Base exception for all Culva client errors."""
 
     def __init__(self, message: str, *, status_code: int | None = None, raw: Any = None) -> None:
         super().__init__(message)
@@ -99,19 +99,19 @@ class SpmError(Exception):
         self.raw = raw
 
 
-class AuthError(SpmError):
+class AuthError(CulvaGatewayError):
     """Raised on 401/403 responses (invalid or missing API key)."""
 
 
-class QuotaError(SpmError):
+class QuotaError(CulvaGatewayError):
     """Raised on 429 responses (rate limit or quota exceeded)."""
 
 
-class NotFoundError(SpmError):
+class NotFoundError(CulvaGatewayError):
     """Raised on 404 responses."""
 
 
-class ServerError(SpmError):
+class ServerError(CulvaGatewayError):
     """Raised on 5xx responses."""
 
 
@@ -121,7 +121,7 @@ def _format_error_message(resp: httpx.Response, base_msg: str) -> str:
     if status in {401, 403}:
         return (
             f"{base_msg}\n"
-            "Invalid or expired API key. Check SPM_API_KEY. "
+            "Invalid or expired API key. Check CULVA_API_KEY. "
             "Rotate at [dashboard]/api-keys."
         )
     if status == 429:
@@ -166,7 +166,7 @@ def _raise_for_status(resp: httpx.Response) -> None:
         raise NotFoundError(msg, status_code=resp.status_code, raw=resp.text)
     if resp.status_code >= 500:
         raise ServerError(msg, status_code=resp.status_code, raw=resp.text)
-    raise SpmError(msg, status_code=resp.status_code, raw=resp.text)
+    raise CulvaGatewayError(msg, status_code=resp.status_code, raw=resp.text)
 
 
 # ---------------------------------------------------------------------------
@@ -174,7 +174,7 @@ def _raise_for_status(resp: httpx.Response) -> None:
 # ---------------------------------------------------------------------------
 
 
-class SpmClient:
+class CulvaClient:
     """Low-level HTTP client for the SPM-Polaris Gateway.
 
     Args:
@@ -184,26 +184,26 @@ class SpmClient:
     """
 
     @classmethod
-    def from_env(cls) -> "SpmClient":
+    def from_env(cls) -> "CulvaClient":
         """Create a client from environment variables.
 
-        Reads ``SPM_API_KEY`` and ``SPM_GATEWAY_URL``.  Raises :class:`ValueError`
+        Reads ``CULVA_API_KEY`` and ``CULVA_GATEWAY_URL``.  Raises :class:`ValueError`
         with an actionable message if any required variable is missing or empty.
         """
-        api_key = os.environ.get("SPM_API_KEY", "").strip()
-        base_url = os.environ.get("SPM_GATEWAY_URL", "").strip()
+        api_key = os.environ.get("CULVA_API_KEY", "").strip()
+        base_url = os.environ.get("CULVA_GATEWAY_URL", "").strip()
 
         missing: list[str] = []
         if not api_key:
-            missing.append("  SPM_API_KEY — your API key from the SPM dashboard")
+            missing.append("  CULVA_API_KEY — your API key from the Culva dashboard")
         if not base_url:
-            missing.append("  SPM_GATEWAY_URL — e.g. http://localhost:18081 for local dev")
+            missing.append("  CULVA_GATEWAY_URL — e.g. http://localhost:18081 for local dev")
 
         if missing:
             raise ValueError(
-                "Cannot create SpmClient from environment. Missing variables:\n"
+                "Cannot create CulvaClient from environment. Missing variables:\n"
                 + "\n".join(missing)
-                + "\n\nSet these variables or pass api_key and base_url directly to SpmClient()."
+                + "\n\nSet these variables or pass api_key and base_url directly to CulvaClient()."
             )
 
         return cls(api_key=api_key, base_url=base_url)
@@ -226,7 +226,7 @@ class SpmClient:
     def close(self) -> None:
         self._http.close()
 
-    def __enter__(self) -> "SpmClient":
+    def __enter__(self) -> "CulvaClient":
         return self
 
     def __exit__(self, *_: Any) -> None:
@@ -318,7 +318,7 @@ class ChatSession:
     only tracks the local message list for context formatting.
 
     Args:
-        client: An :class:`SpmClient` instance.
+        client: An :class:`CulvaClient` instance.
         session_id: Opaque identifier forwarded as ``X-Session-Id``. A UUID
             is generated if not provided.
         system_prompt: Optional system message prepended to every request.
@@ -326,7 +326,7 @@ class ChatSession:
 
     def __init__(
         self,
-        client: SpmClient,
+        client: CulvaClient,
         *,
         session_id: str | None = None,
         system_prompt: str | None = None,

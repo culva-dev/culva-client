@@ -2,9 +2,9 @@ import asyncio
 
 import httpx
 
-from spm_client.memory import AsyncSPMMemoryClient, SPMConfig
+from culva_client.memory import AsyncCulvaMemoryClient, CulvaConfig
 
-CONFIG = SPMConfig(api_key="spm_live_test", mcp_url="https://memory.test/mcp", max_attempts=2)
+CONFIG = CulvaConfig(api_key="culva_live_test", mcp_url="https://memory.test/mcp", max_attempts=2)
 
 
 def test_async_client_retries_a_rate_limit_with_its_own_sleep():
@@ -22,14 +22,14 @@ def test_async_client_retries_a_rate_limit_with_its_own_sleep():
 
     async def run():
         # No sleep= argument: exercises the default path that raised TypeError.
-        async with AsyncSPMMemoryClient(CONFIG, transport=httpx.MockTransport(counted)) as client:
+        async with AsyncCulvaMemoryClient(CONFIG, transport=httpx.MockTransport(counted)) as client:
             return await client.call("recall", {"question": "q"})
 
     assert asyncio.run(run()) == {"ok": True}
 
 
 def test_sync_client_still_uses_the_sync_sleep():
-    from spm_client.memory import SPMMemoryClient
+    from culva_client.memory import CulvaMemoryClient
 
     calls = {"n": 0}
 
@@ -39,6 +39,6 @@ def test_sync_client_still_uses_the_sync_sleep():
             200, json={"jsonrpc": "2.0", "id": 1, "result": {"structuredContent": {"ok": True}}}
         )
 
-    client = SPMMemoryClient(CONFIG, transport=httpx.MockTransport(handler), sleep=lambda *_: None)
+    client = CulvaMemoryClient(CONFIG, transport=httpx.MockTransport(handler), sleep=lambda *_: None)
     assert client.call("recall", {"question": "q"}) == {"ok": True}
     assert calls["n"] == 2

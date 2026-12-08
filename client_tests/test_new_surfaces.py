@@ -5,9 +5,9 @@ import json
 import httpx
 import pytest
 
-from spm_client.memory import AsyncSPMMemoryClient, SPMConfig, SPMMemoryClient
+from culva_client.memory import AsyncCulvaMemoryClient, CulvaConfig, CulvaMemoryClient
 
-CONFIG = SPMConfig(api_key="k", user_partition="proj")
+CONFIG = CulvaConfig(api_key="k", user_partition="proj")
 
 
 def _handler(seen: list[dict]):
@@ -21,7 +21,7 @@ def _handler(seen: list[dict]):
 
 def test_lesson_and_session_tools_carry_partition():
     seen: list[dict] = []
-    with SPMMemoryClient(CONFIG, transport=httpx.MockTransport(_handler(seen))) as client:
+    with CulvaMemoryClient(CONFIG, transport=httpx.MockTransport(_handler(seen))) as client:
         client.lesson_propose(text="经验", applies_to="proj")
         client.lesson_review(source_id="lesson_1", action="promote", note="ok")
         client.session_commit(session_id="s1", summary="sum", turns=[{"role": "user", "text": "q"}])
@@ -40,7 +40,7 @@ def test_lesson_and_session_tools_carry_partition():
 
 def test_skill_team_and_delegation_tools():
     seen: list[dict] = []
-    with SPMMemoryClient(CONFIG, transport=httpx.MockTransport(_handler(seen))) as client:
+    with CulvaMemoryClient(CONFIG, transport=httpx.MockTransport(_handler(seen))) as client:
         client.skill_apply(source_id="skill_1", inputs={"owner": "wang"})
         client.team_add_member(team_id="team_1", actor_id="a", role="reviewer")
         client.team_add_partition(team_id="team_1", partition="proj")
@@ -57,7 +57,7 @@ def test_skill_team_and_delegation_tools():
 @pytest.mark.asyncio
 async def test_async_client_mirrors_the_new_tools():
     seen: list[dict] = []
-    async with AsyncSPMMemoryClient(CONFIG, transport=httpx.MockTransport(_handler(seen))) as client:
+    async with AsyncCulvaMemoryClient(CONFIG, transport=httpx.MockTransport(_handler(seen))) as client:
         await client.agent_heartbeat(actor_id="a", status="working")
         await client.case_timeline(case="case-1")
         await client.team_delete(team_id="team_1")

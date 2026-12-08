@@ -5,9 +5,9 @@ import json
 import httpx
 import pytest
 
-from spm_client.memory import AsyncSPMMemoryClient, SPMConfig, SPMMemoryClient
+from culva_client.memory import AsyncCulvaMemoryClient, CulvaConfig, CulvaMemoryClient
 
-CONFIG = SPMConfig(api_key="k", user_partition="proj")
+CONFIG = CulvaConfig(api_key="k", user_partition="proj")
 
 
 def _handler(seen: list[tuple[str, str, dict]]):
@@ -21,7 +21,7 @@ def _handler(seen: list[tuple[str, str, dict]]):
 
 def test_source_listing_edit_and_feedback_carry_the_partition():
     seen: list[tuple[str, str, dict]] = []
-    with SPMMemoryClient(CONFIG, transport=httpx.MockTransport(_handler(seen))) as client:
+    with CulvaMemoryClient(CONFIG, transport=httpx.MockTransport(_handler(seen))) as client:
         client.list_sources(state="active")
         client.edit_source("src-1", text="fixed")
         client.feedback("src-1", useful=True, note="helped")
@@ -35,7 +35,7 @@ def test_source_listing_edit_and_feedback_carry_the_partition():
 
 def test_partition_move_and_event_subscriptions():
     seen: list[tuple[str, str, dict]] = []
-    with SPMMemoryClient(CONFIG, transport=httpx.MockTransport(_handler(seen))) as client:
+    with CulvaMemoryClient(CONFIG, transport=httpx.MockTransport(_handler(seen))) as client:
         client.export_partition("proj")
         client.import_bundle({"format": "spm.bundle/v1", "sources": [], "checksum": "c"})
         client.wipe_partition("proj")
@@ -58,7 +58,7 @@ def test_partition_move_and_event_subscriptions():
 @pytest.mark.asyncio
 async def test_async_client_uses_the_same_data_plane_surface():
     seen: list[tuple[str, str, dict]] = []
-    async with AsyncSPMMemoryClient(CONFIG, transport=httpx.MockTransport(_handler(seen))) as client:
+    async with AsyncCulvaMemoryClient(CONFIG, transport=httpx.MockTransport(_handler(seen))) as client:
         await client.list_sources()
         await client.edit_source("src-2", topic="billing")
 
@@ -73,7 +73,7 @@ def test_data_plane_error_is_mapped_and_not_retried_on_4xx():
         calls["n"] += 1
         return httpx.Response(404, json={"detail": {"code": "SOURCE_NOT_FOUND"}})
 
-    with SPMMemoryClient(CONFIG, transport=httpx.MockTransport(handle)) as client:
+    with CulvaMemoryClient(CONFIG, transport=httpx.MockTransport(handle)) as client:
         with pytest.raises(Exception) as excinfo:
             client.edit_source("missing", text="x")
 
