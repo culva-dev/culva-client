@@ -3,7 +3,7 @@
 The gateway path needs no client: point an OpenAI- or Anthropic-compatible SDK at
 /v1 and chat works. What it does not give you is the memory tools themselves, and
 that is what this covers - remember / recall / read / delete / status against
-https://api.culva.dev/mcp, with the evidence handles returned by recall resolvable
+https://api.spmos.ai/mcp, with the evidence handles returned by recall resolvable
 through read.
 
 The transport shape follows the adapter that already talks to this server
@@ -29,8 +29,10 @@ from typing import Any, Mapping, Sequence
 
 import httpx
 
-DEFAULT_MCP_URL = "https://api.culva.dev/mcp"
-DEFAULT_GATEWAY_URL = "https://api.culva.dev"
+# culva.dev is the canonical host and takes over once its DNS is live; the
+# service answers on the SPMOS host until then.
+DEFAULT_MCP_URL = "https://api.spmos.ai/mcp"
+DEFAULT_GATEWAY_URL = "https://api.spmos.ai"
 RETRYABLE_CATEGORIES = frozenset({"backpressure", "unavailable", "timeout"})
 
 

@@ -87,7 +87,7 @@ extraction is unfinished.
 ```python
 from culva_client import CulvaClient
 
-with CulvaClient("your-api-key", base_url="https://api.culva.dev") as client:
+with CulvaClient("your-api-key", base_url="https://api.spmos.ai") as client:
     session = client.session()
     print(session.send("Hello, remember my name is Alice."))
     print(session.send("What's my name?"))   # session history is automatic
@@ -114,7 +114,7 @@ from culva_client import patch_openai
 client = patch_openai(
     OpenAI(api_key="sk-upstream"),
     api_key="culva_live_...",
-    base_url="https://api.culva.dev",
+    base_url="https://api.spmos.ai",
 )
 reply = client.chat.completions.create(
     model="your-configured-model",
@@ -131,7 +131,7 @@ from culva_client import patch_anthropic
 client = patch_anthropic(
     Anthropic(api_key="sk-ant-upstream"),
     api_key="culva_live_...",
-    base_url="https://api.culva.dev",
+    base_url="https://api.spmos.ai",
 )
 reply = client.messages.create(
     model="your-configured-model",
@@ -148,8 +148,8 @@ commit either credential.
 
 An explicit Culva key is required whenever a helper changes `base_url`; the
 helper will not silently forward an upstream credential to Culva. OpenAI URLs
-are normalized idempotently, so both `https://api.culva.dev` and
-`https://api.culva.dev/v1` are accepted.
+are normalized idempotently, so both `https://api.spmos.ai` and
+`https://api.spmos.ai/v1` are accepted.
 
 For a one-line OpenAI client, set `CULVA_API_KEY` and `CULVA_GATEWAY_URL`, then call
 `culva_client.auto()`. The helper validates environment variables before importing
@@ -164,7 +164,7 @@ from culva_client import verify_evidence_token
 keys = {
     key["kid"]: key["x"]
     for key in requests.get(
-        "https://api.culva.dev/.well-known/spm-evidence-keys.json", timeout=10
+        "https://api.spmos.ai/.well-known/spm-evidence-keys.json", timeout=10
     ).json()["keys"]
 }
 verified = verify_evidence_token(ref.read_token, public_keys=keys)

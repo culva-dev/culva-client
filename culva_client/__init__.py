@@ -3,7 +3,7 @@
 Two surfaces, one distribution:
 
 * the **memory plane** (:mod:`culva_client.memory`) - remember / recall / read /
-  delete / status against `https://api.culva.dev/mcp`, plus request receipts from
+  delete / status against `https://api.spmos.ai/mcp`, plus request receipts from
   the gateway. Its base error is `CulvaError`.
 * the **gateway** (:class:`CulvaClient`, :class:`ChatSession`) - an
   OpenAI-compatible chat client with transparent session state. Its base error is
