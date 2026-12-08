@@ -57,7 +57,7 @@ __all__ = [
     "VerifiedEvidence",
     "canonical_payload_bytes",
     "verify_evidence_token",
-    # drop-in integration wrappers (bd SPM-Polaris-814s)
+    # drop-in integration wrappers
     "patch_openai",
     "patch_anthropic",
     "auto",
@@ -174,10 +174,10 @@ def _raise_for_status(resp: httpx.Response) -> None:
 
 
 class CulvaClient:
-    """Low-level HTTP client for the Culva Polaris Gateway.
+    """Low-level HTTP client for the Culva Ledger Gateway.
 
     Args:
-        api_key: Bearer key issued by the Culva Polaris console.
+        api_key: Bearer key issued by the Culva Ledger console.
         base_url: Gateway base URL, e.g. ``https://api.example.com``.
         timeout: Per-request timeout in seconds (default 120s for streaming).
     """

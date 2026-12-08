@@ -1,4 +1,4 @@
-"""Tests for the drop-in integration wrappers (bd SPM-Polaris-814s)."""
+"""Tests for the drop-in integration wrappers."""
 from __future__ import annotations
 
 import pytest

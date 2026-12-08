@@ -1,4 +1,4 @@
-"""hello_world.py — Minimal Culva-Maverick Python SDK example.
+"""hello_world.py — Minimal Culva Ledger Python SDK example.
 
 Run:
     pip install httpx

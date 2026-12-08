@@ -1,4 +1,4 @@
-"""Drop-in integration wrappers (bd SPM-Polaris-814s).
+"""Drop-in integration wrappers.
 
 ``patch_openai`` / ``patch_anthropic`` point an official SDK client at the Culva
 gateway so the client gains ambient capture + recall injection with zero config
